@@ -68,15 +68,23 @@ function startViewer(p){
  // Dispose any previous viewer before creating another one.
  viewerCleanupCurrent?.();
  scene=new THREE.Scene();scene.background=new THREE.Color('#eeeae3');
- const isSmall=window.matchMedia('(max-width: 700px)').matches;
- camera=new THREE.PerspectiveCamera(isSmall?39:34,1,.1,100);
- const target=new THREE.Vector3(0,.95,0);
+ const isSmall=window.matchMedia('(max-width: 760px)').matches || window.matchMedia('(pointer: coarse)').matches;
+ camera=new THREE.PerspectiveCamera(38,1,.05,200);
+ let target=new THREE.Vector3(0,.95,0);
+ let fitDistance=6;
+ const viewDirection=new THREE.Vector3(1,.62,1).normalize();
  const setCameraForSize=()=>{
    const w=Math.max(1,el.clientWidth),h=Math.max(1,el.clientHeight),aspect=w/h;
-   camera.aspect=aspect;camera.fov=aspect<.78?42:34;camera.updateProjectionMatrix();
-   const distance=aspect<.62?8.4:aspect<.9?7.5:6.7;
-   camera.position.set(distance*.58,distance*.43,distance*.72);camera.lookAt(target);
-   if(controls){controls.target.copy(target);controls.update()}
+   camera.aspect=aspect;
+   camera.fov=aspect<.72?39:35;
+   camera.updateProjectionMatrix();
+   const verticalFov=THREE.MathUtils.degToRad(camera.fov);
+   const horizontalFov=2*Math.atan(Math.tan(verticalFov/2)*aspect);
+   const limitingFov=Math.min(verticalFov,horizontalFov);
+   const distance=fitDistance/Math.sin(limitingFov/2)*1.16;
+   camera.position.copy(target).addScaledVector(viewDirection,distance);
+   camera.lookAt(target);
+   if(controls){controls.target.copy(target);controls.minDistance=fitDistance*1.08;controls.maxDistance=fitDistance*4.5;controls.update()}
    renderer.setSize(w,h,false);
  };
  renderer=new THREE.WebGLRenderer({antialias:!isSmall,alpha:false,powerPreference:'high-performance'});
@@ -107,9 +115,15 @@ function startViewer(p){
  }else{
    box(2,2.1,.62,0,1.08,0,wood);box(.94,2,.045,-.49,1.1,.34,fabric);box(.94,2,.045,.49,1.1,.34,fabric);box(.025,1.9,.04,0,1.1,.38,metal);for(let y=.55;y<1.9;y+=.42)box(1.82,.035,.52,0,y,-.015,dark);if(p.kind==='kitchen')box(2.2,.12,.78,0,2.18,.05,dark);
  }
+ const bounds=new THREE.Box3().setFromObject(group);
+ if(!bounds.isEmpty()){
+   const sphere=bounds.getBoundingSphere(new THREE.Sphere());
+   target.copy(sphere.center);
+   fitDistance=Math.max(sphere.radius,1);
+ }
  controls=new OrbitControls(camera,renderer.domElement);
- controls.enableDamping=true;controls.dampingFactor=.075;controls.enablePan=false;controls.rotateSpeed=isSmall?.72:.85;controls.zoomSpeed=.8;
- controls.minDistance=3.7;controls.maxDistance=11;controls.maxPolarAngle=Math.PI/2.02;controls.target.copy(target);controls.update();
+ controls.enableDamping=true;controls.dampingFactor=.085;controls.enablePan=false;controls.rotateSpeed=isSmall?.62:.85;controls.zoomSpeed=isSmall?.72:.8;
+ controls.minDistance=fitDistance*1.08;controls.maxDistance=fitDistance*4.5;controls.maxPolarAngle=Math.PI/2.02;controls.target.copy(target);controls.update();
  setCameraForSize();const initialPosition=camera.position.clone();
  window.resetFurnitureView=()=>{camera.position.copy(initialPosition);controls.target.copy(target);controls.update()};
  window.updateFurnitureColor=c=>{fabric.color.set(c)};
